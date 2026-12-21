@@ -1,6 +1,8 @@
 # Part_05 — Sİ 5, Val tipli detal
 
-- **Latest version:** `v001`
+- **Latest version:** `v003`
 - **Status:** `COMPLETED`
 - **Version history:**
   - `v001`: Initial SOLIDWORKS 2026 reconstruction from `CAD-CAE-CAM-Serbest-Ish-2026.docx` (Sİ 5 worked shaft, `image191.png`–`image222.png`) using the instructor's exact Sİ 5 machining-sequence workflow (`Right Plane` `Boss-Extrude1` `Ø50 × 110 mm` → `Cut-Extrude1` `□24 × 45 mm` `Flip side to cut` → `Cut-Extrude2` `Ø24 × 20 mm` `Flip side to cut` → `Cut-Extrude3` `Ø30 × 33 mm` `Flip side to cut` → `Chamfer1` `2 × 45°` → `Plane1` + `Cut-Extrude4` `16 × 20 × 2 mm` → `Plane2` + `Cut-Extrude5` `R5 × 20 × 5 mm` slot; `1` solid body, `110 × 50 × 50 mm`, `108.180 cm³`, `CoM_Z = 0.000000 mm`, verified SLDPRT reopen & STEP export).
+  - `v002`: Sketch-first rebuild in SOLIDWORKS 2027 (same geometry as `v001`): `Sketch1` (Front, centerline + full half profile Ø30×33 / Ø50×32 / Ø24×45 incl. `2 × 45°` chamfer) → `Revolve1` → `Sketch2` (□24 at 45° on the Ø50 face) → `Boss-Extrude1` 25 → `Plane1` (tangent Ø30) → `Sketch3` 16×20 → `Cut-Extrude1` 2 → `Plane2` (tangent Ø50) → `Sketch4` slot R5 / 10 c-c → `Cut-Extrude2` 5; all sketches fully defined, `1` body, `110 × 50 × 50 mm`, `108.180 cm³`, verified reopen & STEP export. Saved in 2027 — not openable in SOLIDWORKS 2021 (use STEP).
+  - `v003`: Same tree and geometry as `v002`, but the `Sketch1` revolve profile now carries true diameter dimensions (`Ø30`, `Ø50`, `Ø24` across the centerline, `AddSpecificDimension(swDiametricLinearDimension)`) instead of radii, as a human would dimension it; all sketches fully defined, `1` body, `108.180 cm³`, verified reopen & STEP export. Saved in SOLIDWORKS 2027.
