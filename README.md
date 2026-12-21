@@ -1,15 +1,17 @@
 # SOLIDWORKS Human-Like CAD Agent Instruction System
 
-A cross-platform, reusable engineering rule and skill package that teaches AI agents (Antigravity, Claude Code, OpenAI Codex CLI, Gemini CLI, and compatible agents) to reconstruct mechanical parts from photographs into parametric, editable **SOLIDWORKS 2026** models using a human CAD engineer's sketch-first, feature-based workflow.
+A cross-platform, reusable engineering rule and skill package that teaches AI agents (Antigravity, Claude Code, OpenAI Codex CLI, Gemini CLI, and compatible agents) to reconstruct mechanical parts from photographs and drawings into parametric, editable **SOLIDWORKS 2021+** models using a human CAD engineer's sketch-first workflow: decompose the part into figures, draw each figure's complete fully defined profile sketch (e.g. `Centerline` + half profile → `Revolve`), then form the solid.
 
-> **Target CAD Version:** This package explicitly targets **SOLIDWORKS 2026** (desktop workflow, VBA macro standards, template fallback paths, and modern non-obsolete API patterns).
+> **Target CAD Version:** **SOLIDWORKS 2021+**, detected at runtime (`RevisionNumber`: `29` = 2021 … `35` = 2027; year = major + 1992). Only API calls available in 2021 are used. A part saved in a newer release cannot be opened in an older one (e.g. 2027 → 2021); STEP stays portable.
+>
+> **Modeling style authority:** `sources/reference-models/` (2021 parts `Karandas`, `Val`, `Part1`, `Yumruq` — one profile sketch per feature, no stock carving).
 
 ---
 
 ## Repository Structure
 
 ```text
-SolidWorks/
+solid-instructions/
 ├── AGENTS.md                                      # Canonical universal CAD rules & instructor methodology hierarchy
 ├── CLAUDE.md                                      # Claude Code entry (@./AGENTS.md)
 ├── GEMINI.md                                      # Gemini CLI / Antigravity entry (@./AGENTS.md)
@@ -23,9 +25,9 @@ SolidWorks/
 │       ├── SKILL.md                               # Canonical Photo-to-CAD skill (Antigravity & Codex)
 │       └── references/
 │           ├── photo-analysis-and-dimensions.md   # View priority, verticality protection, symmetry groups, dimension tags
-│           ├── sketch-and-feature-standards.md    # Instructor patterns, solid-first granularity, 16-item planning, tree order
+│           ├── sketch-and-feature-standards.md    # Sketch-first profile modeling, worked patterns, anti-patterns, 16-item plan
 │           ├── desktop-workflow.md                # Priority 1: interactive SOLIDWORKS / live C# COM workflow
-│           ├── vba-api-fallback.md                # Priority 2: SOLIDWORKS 2026 VBA API standards & signatures
+│           ├── vba-api-fallback.md                # Priority 2: SOLIDWORKS 2021+ VBA API standards & signatures
 │           ├── vba-template.bas                   # Reusable Option Explicit VBA macro scaffold
 │           └── verification-and-recovery.md       # Physical symmetry, verticality, visual + geometric checks, recovery
 ├── .claude/
@@ -44,10 +46,11 @@ SolidWorks/
 │   └── Part_XX/
 │       ├── README.md                              # Lightweight task status & latest version summary
 │       └── vNNN/
-│           ├── Part_XX_vNNN.SLDPRT                # Mandatory native SOLIDWORKS 2026 part
+│           ├── Part_XX_vNNN.SLDPRT                # Mandatory native SOLIDWORKS part
 │           └── Part_XX_vNNN.STEP                  # Mandatory exported STEP model
 ├── sources/
-│   └── CAD-CAE-CAM-Serbest-Ish-2026.docx          # Instructor methodology & task source
+│   ├── CAD-CAE-CAM-Serbest-Ish-2026.docx          # Instructor methodology & task source
+│   └── reference-models/                          # Human sketch-first reference parts (SOLIDWORKS 2021) + previews
 └── scripts/
     ├── init-solidworks-workspace.ps1              # Environment checker & workspace/global init script
     └── install-solidworks-agent.ps1               # Windows installer for global or workspace deployment
@@ -69,7 +72,7 @@ SolidWorks/
 ## Where Files Go per AI Platform
 
 ### 1. In This Workspace (Ready Out of the Box)
-If you open `c:\Users\User\Desktop\SolidWorks` directly, every supported agent discovers its entry files automatically:
+If you open this repository folder directly, every supported agent discovers its entry files automatically:
 
 | AI Platform | Rule File Loaded Automatically | Skill Discovered Automatically |
 | :--- | :--- | :--- |
@@ -85,7 +88,7 @@ If you open `c:\Users\User\Desktop\SolidWorks` directly, every supported agent d
 After cloning this folder on a Windows PC, run:
 
 ```powershell
-# Check SOLIDWORKS 2026 COM, C# compiler, templates & materials on this PC:
+# Check SOLIDWORKS 2021+ version, COM, C# compiler, templates & materials on this PC:
 .\init.cmd
 
 # Initialize a brand-new project folder on that PC with all rules, skills, commands, and sources/:
@@ -97,7 +100,7 @@ After cloning this folder on a Windows PC, run:
 *(If downloaded as a browser ZIP instead of `git clone`, Windows SmartScreen may block `.cmd`/`.ps1` files until you run `Unblock-File -Path .\init.cmd, .\scripts\*.ps1`.)*
 
 #### MacBook (macOS) / Linux
-SOLIDWORKS Desktop/COM is Windows-only, so macOS operates in **Priority 2 (standalone SOLIDWORKS 2026 VBA `.bas` macro + manual guide)**:
+SOLIDWORKS Desktop/COM is Windows-only, so macOS operates in **Priority 2 (standalone SOLIDWORKS 2021+ VBA `.bas` macro + manual guide)**:
 
 ```bash
 chmod +x ./init.sh

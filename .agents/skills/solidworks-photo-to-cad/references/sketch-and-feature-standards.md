@@ -1,71 +1,161 @@
-# Sketch-First, Solid-First & Feature-Based Modeling Standards
+# Sketch-First Profile Modeling & Feature Standards
 
-Construct every part as an experienced mechanical CAD engineer would in SOLIDWORKS 2026—clean, parametric, editable, and faithful to the instructor's documented methodology (`CAD-CAE-CAM-Serbest-Ish-2026.docx`).
-
----
-
-## 1. Instructor Methodology vs. Supplemental SOLIDWORKS Practices
-
-Follow the strict 3-tier hierarchy from `AGENTS.md` Section 1—never present Tier 3 supplemental techniques as instructor requirements:
-
-### Tier 1 (`DOCUMENTED`) & Tier 2 (`OBSERVED PATTERN`) — Instructor Workflows
-- **Uniform-thickness flat contours (`Sİ 1, 6`):** Build the full 2D contour on `Top` using construction `Centerline`s (`Midpoint` to Origin), bi-directional `Offset Entities`, `Trim Entities`, `Sketch Fillet`, `Mirror Entities` (horizontal/vertical), or `Circular Sketch Pattern`, fully define until **black**, and extrude in one `Boss-Extrude` (`Blind`, 20 mm).
-- **Stepped / complex 3D prismatic parts (`Sİ 2, 3`):**
-  1. Start `Sketch1` on a standard plane (`Front`), anchored to the **Origin**, constrained with `Horizontal`/`Vertical` relations and `Smart Dimension` until **black** (fully defined).
-  2. Apply `Extruded Boss/Base` (`Blind` or `Mid Plane`) to build a **substantial primary solid body** first (`Sİ 3` explicitly specifies *"Çəkiliş metodu Sİ 2 ilə eynidir"* — same method as `Sİ 2`).
-  3. Sketch subsequent refinements directly on planar solid faces (`Normal To`), constraining edges `Coincident` to existing solid edges/vertices.
-  4. Group identical paired cutouts on the same face in **one sketch** using `=` (`Equal`) relations (`Sketch3` in `Sİ 2`) and cut together with one `Cut-Extrude` (`Through All`).
-  5. Add protruding lugs/bosses on planar faces (`Boss-Extrude`, `Through All`, `Merge result` checked) and bore holes via `Cut-Extrude` (`Through All`).
-- **Turned / cylindrical + prismatic parts (`Sİ 4, 5`):**
-  - `Sİ 4`: Sketch half longitudinal section + `Centerline` on `Front` → `Revolved Boss` (`360°`) for the bulk solid → `Polygon` sketch + `Cut-Extrude` (`Flip side to cut`) for hex/prismatic flats → `Cosmetic Thread`.
-  - `Sİ 5`: Extrude cylindrical stock → shape steps/squares via `Cut-Extrude` (`Flip side to cut`) → `Chamfer` → tangent `Plane1`/`Plane2` (parallel to `Top`, tangent to cylinder) for keyways (`Straight Slot` / rectangle + `Cut-Extrude`).
-- **Single-part FeatureManager naming (`Sİ 2, 4, 5, 9`):** Keep default SOLIDWORKS names (`Sketch1`, `Boss-Extrude1`, `Cut-Extrude1`, `Chamfer1`, `Plane1`). *(Descriptive sketch renaming appears only in `Sİ 7` multi-part cam assembly.)*
-- **Solid-only construction (`Sİ 1–10`):** Zero surface-modeling features are used anywhere in the instructor's examples.
-
-### Tier 3 (`NOT SPECIFIED` in Source) — Supplemental SOLIDWORKS Engineering Practices
-Use only where the instructor's material does not contradict them:
-- **3D feature-level `Mirror`** (mirroring a complete symmetric side-support feature group across a center plane) and feature `Linear`/`Circular Pattern`.
-- `Hole Wizard`, `Shell`, `Rib`, `Loft`, and `Sweep` when geometry genuinely calls for them.
+Build every part as a human SOLIDWORKS engineer does in this course: **decompose the part into figures → draw each figure's complete, fully defined 2D profile sketch → create one feature from each profile → add separate sketches only for geometry in another direction.** Authoritative examples: `sources/reference-models/` (SOLIDWORKS 2021).
 
 ---
 
-## 2. Balanced Feature Granularity & Solid-First Strategy
+## 1. Methodology Tiers (from `AGENTS.md` Section 1)
 
-Before creating any sketch or feature, choose the optimal, balanced feature breakdown:
-- **Avoid Incorrect Approach A — Excessive Fragmentation:** Do NOT unnecessarily split one logical structural body, stepped silhouette, or paired same-face cutouts (`=` relations per `Sİ 2`) into many tiny sketches and micro-features.
-- **Avoid Incorrect Approach B — One Giant Mega-Sketch:** Do NOT cram an entire multi-plane 3D part with unrelated bosses, cuts, and side supports into one overcrowded sketch.
-- **Solid-First Construction Rules:**
-  - Create **substantial, complete structural solid sections** (`Boss-Extrude` / `Revolve`) and refine them with native `Cut-Extrude` (`Blind`, `Through All`, `Flip side to cut`) where logical and consistent with `Sİ 2–5`. (Never force solid-first blindly if an instructor example demonstrates a better-fitting method.)
-  - Ensure `Merge result` is checked so connected features merge into **one solid body** (unchecking `Merge result` is reserved for intentional multi-body FEA models like `Sİ 9`).
-  - **Forbidden:** Building the primary body out of surfaces or thin surface-like patches, stacking unrelated primitive blocks/cylinders + `Combine`, or leaving "dumb" non-parametric geometry.
-
----
-
-## 3. Coordinate System, Sketch Relations & Smart Dimensions
-
-- **Origin & Planes:** Anchor `Sketch1` to the Origin (`Исходная точка`). For symmetric parts, center the Origin on the true symmetry plane (`Front` / `Right` `Mid Plane` or centerline); for turned parts, place the Origin on the revolution axis at a datum end face. Use standard planes (`Front`, `Top`, `Right`) and planar solid faces (`Normal To`) whenever possible; add `Reference Geometry → Plane` only when needed (e.g., tangent planes in `Sİ 5`, center symmetry plane).
-- **Preferred Sketch Entities:** `Line`, `Centerline` (`For construction`), `Circle`, `Centerpoint/3-Point Arc`, `Corner/Center Rectangle`, `Straight/Arc Slot`, `Polygon`. Reserve `Spline` for genuinely freeform profiles (or `Fit Spline` on cams per `Sİ 7`).
-- **Required Relations:** `Horizontal`, `Vertical` (critical for protecting straight walls/columns!), `Coincident`, `Concentric`, `Tangent`, `Equal` (`=`), `Parallel`, `Perpendicular`, `Symmetric`, `Midpoint`. Never abuse `Fix` instead of dimensions/relations.
-- **Smart Dimension Discipline:** Dimension overall envelope (`L × W × H`), diameters (across centerline for revolved profiles), step lengths, wall/flange thicknesses, hole centers/edges, and angles until geometry turns **black** (fully defined) without over-defining. Prefer feature `Fillet`/`Chamfer` near the end of the tree (except planar 2D contour corner fillets as in `Sİ 1`).
-
----
-
-## 4. Symmetry Implementation & Vertical Wall Discipline
-
-- **Sketch-level symmetry (`DOCUMENTED`):** Use `Centerline` + `Mirror Entities` (`Sİ 1, 6`), paired shapes with `Equal` (`=`) relations in one face sketch (`Sİ 2` `Sketch3`), or `Mid Plane` extrusions (`Sİ 7`).
-- **3D feature-group symmetry (`NOT SPECIFIED` / Tier 3):** When a multi-feature 3D side structure is symmetric (buttress, sloped support, upper raised section, vertical column, lower extension, base bevel, associated cuts), model one complete side assembly progressively and mirror the **entire symmetric feature group** across the true center plane—never mirror only a central cradle while omitting or guessing opposite side supports. Exclude genuinely asymmetric features from the mirror selection.
-- **Straight Vertical Geometry Protection:** Constrain vertical columns and straight walls with `Vertical` relations and perpendicular face extrusions. Never add inward slopes, arbitrary bevels, or unjustified cuts unless explicitly shown in orthographic views.
+- **`REFERENCE` (modeling style authority):**
+  - `Karandas` = `Sketch1` → `Revolve1`.
+  - `Val` = `Sketch1` (steps + groove + chamfer) → `Revolve1`.
+  - `Part1` = `Sketch1` → `Revolve1` → `Plane1` → `Sketch2` → `Cut-Extrude1`.
+  - `Yumruq` = `Sketch1` (contour + bore + keyway loop) → `Boss-Extrude1`.
+- **Tier 1 `DOCUMENTED`:**
+  - Fully defined (black) sketches anchored to the Origin (`Sİ 1, 2, 3, 7`).
+  - Planar-face refinements and `=` paired cutouts (`Sİ 2`).
+  - Centerline + half section → `Revolved Boss` (`Sİ 4`).
+  - Sketch-level symmetry with `Mirror Entities` and `Circular Sketch Pattern` (`Sİ 1, 6`).
+  - Tangent planes for keyways (`Sİ 5`).
+- **`Sİ 5` stock-and-cut sequence:** documented as a machining-configuration exercise. Use it only when the user explicitly asks to reproduce that exercise, never as the default.
+- **Tier 2 `OBSERVED PATTERN`:**
+  - Default feature names.
+  - Native solids only.
+  - Compact trees (2–5 items in the reference models).
+- **Tier 3 `NOT SPECIFIED`:**
+  - 3D `Mirror` and `Pattern` features.
+  - `Hole Wizard`, `Shell`, `Rib`, `Loft`, `Sweep`.
+  - Use them only where the sources do not contradict.
 
 ---
 
-## 5. Mandatory 16-Item Planning Template & Typical Tree Order
+## 2. Figure Decomposition & Characteristic Profiles
 
-Complete all 16 items **before** starting CAD execution:
-1. Geometry interpretation | 2. Coordinate system | 3. Confirmed dimensions | 4. Calculated dimensions | 5. Missing dimensions | 6. Estimates | 7. Symmetry analysis | 8. Complete symmetric structural groups (+ asymmetric exclusions) | 9. Feature breakdown & rationale (major shapes, why separate vs. combined, cuts, mirror/pattern, efficiency/faithfulness) | 10. Feature sequence | 11. Sketch placement | 12. Additive features | 13. Cutting features | 14. Mirror/Pattern ops | 15. Expected solid body count | 16. Verification plan.
+For every figure decide **where its shape is fully visible in 2D** and therefore which single sketch can carry it:
 
-### Typical Balanced FeatureManager Sequence (Default Names)
-1. `Sketch1` → `Boss-Extrude1` or `Revolve1` (substantial primary solid body)
-2. `Sketch2` → `Cut-Extrude1` (major step/recess/slot refinement)
-3. Additional planar-face sketches → `Boss-Extrude` / `Cut-Extrude` (supports, lugs, paired `=` cutouts, holes)
-4. `Mirror1` / `LPattern1` / `CirPattern1` (complete symmetric side-assembly feature group or pattern, when 3D feature symmetry applies)
-5. `Fillet1` / `Chamfer1` (edge finishing justified by the drawing)
+| Figure type | Characteristic profile | Sketch plane | Feature |
+|---|---|---|---|
+| Body of revolution (shaft, pin, bushing, pencil, pulley hub) | Half longitudinal section on one side of the axis | Plane containing the axis (`Front` by default), axis through the Origin | `Revolved Boss/Base` `360°` |
+| Flat contour (cam, plate, link, gear blank, washer) | Full planar contour + all through-loops | `Front`/`Top` (contour plane) | `Extruded Boss/Base` `Blind` / `Mid Plane` |
+| Prismatic stepped body (bracket, block, support) | The view that shows the most steps/slopes/notches (usually Front silhouette) | `Front` (or the view plane where it is true size) | `Extruded Boss/Base` `Mid Plane` for symmetric parts |
+| Keyway / flat on a cylinder | Slot or rectangle seen on the cylinder surface | Tangent reference plane (`Plane1`) | `Cut-Extrude` `Blind` |
+| Cross hole, side pocket, lug, boss, rib | Its own outline on the face/plane where it is true size | Planar face (`Normal To`) or reference plane | `Cut-Extrude` / `Boss-Extrude` |
+
+**Profile-complete rule:** if a step, groove, chamfer, cone, notch, hole, or keyway lies in the same profile plane **and** is swept in the same direction as the figure's feature, draw it in that sketch. Do not add it later as a cut or chamfer.
+
+---
+
+## 3. Worked Patterns
+
+### A. Plain cylinder (e.g. Ø20 × 60)
+1. `Front Plane` → `Sketch`.
+2. Construction `Centerline` along the axis through the Origin (horizontal).
+3. Draw half of the longitudinal section: a closed rectangle whose closing edge lies **on** the centerline (start point at the Origin). The centerline overlapping the closing edge is the reference-model practice (`Val`, `Part1`).
+4. Relations: `Horizontal` / `Vertical` edges, axis edge `Collinear` with the centerline.
+5. `Smart Dimension`: length `60`; diameter `Ø20` (dimension the outer edge to the centerline, placed across the centerline so it reads as a diameter). The sketch turns **black**.
+6. `Revolved Boss/Base` → axis = centerline, `360°` → `Revolve1`.
+
+Tree: `Sketch1` → `Revolve1`. **Not** a circle → `Boss-Extrude1`, and never a box with cuts.
+
+### B. Stepped shaft with groove and chamfers (`Val` pattern)
+- `Sketch1` on `Front`:
+  - Draw the whole stepped half profile as one closed polyline: start on the axis at the left end face, go up the end face, along each diameter step, down each shoulder, back to the axis at the right end, and close along the axis.
+  - Draw the relief groove as a small rectangular notch in the profile.
+  - Draw the end chamfers as short angled lines at the profile corners.
+- Dimensions (`Val`: Ø25, Ø20, Ø16 groove, 70, 35, 4, chamfer 2 × 2):
+  - Each diameter as a diameter dimension across the centerline.
+  - Each step length.
+  - Groove width × depth.
+  - Chamfer as `distance × 45°` (or two distances).
+- Feature: `Revolve1` (`360°`).
+- Keyways (`Part1` pattern):
+  1. `Plane1` parallel to `Top` and tangent to the shaft step.
+  2. `Sketch2` on `Plane1`: `Straight Slot`, located and dimensioned from a shoulder.
+  3. `Cut-Extrude1` `Blind` to the keyway depth.
+
+Tree: `Sketch1` → `Revolve1` → `Plane1` → `Sketch2` → `Cut-Extrude1`.
+
+### C. Pencil / cone tip (`Karandas` pattern)
+- One closed half profile: the body edge plus the slanted tip line meeting the axis.
+- Dimensions: body length, the tip **angle** (`Karandas` uses `30°`), and the diameter (`Ø5`).
+- Feature: `Revolve1`. No separate cone feature.
+
+### D. Cam / plate with bore and keyway (`Yumruq` pattern)
+- `Sketch1` on `Front` (the contour plane):
+  - Outer contour: arcs plus `Tangent` lines, with arc centers dimensioned from the Origin.
+  - Inner loop: the bore circle, concentric with the Origin, plus the keyway notch trimmed into it (`Trim Entities`).
+- Dimensions: radii (`R1`, `R2`), center distance (`L`), bore Ø, keyway width and depth.
+- Feature: `Boss-Extrude1` to the thickness. The bore and keyway appear automatically from the inner loop.
+
+Tree: `Sketch1` → `Boss-Extrude1`.
+
+### E. Bracket / stepped prismatic support (`Sİ 2, 3` drawings)
+1. `Sketch1` on `Front`: the full front silhouette with all steps, slopes and notches visible in the front view, anchored and symmetric about a vertical `Centerline` when the part is symmetric.
+2. `Boss-Extrude1`: `Mid Plane` (symmetric) or `Blind`.
+3. Geometry visible in another view gets one sketch per face or direction:
+   - a top-view slot,
+   - paired side cutouts with `=`,
+   - a lug,
+   - a bore.
+   Each becomes a `Cut-Extrude` or `Boss-Extrude`.
+
+---
+
+## 4. Anti-Patterns (forbidden by default)
+
+| Anti-pattern | Example | Correct alternative |
+|---|---|---|
+| Stock + carving | `Boss-Extrude` Ø50 cylinder → three `Cut-Extrude` `Flip side to cut` to make steps → `Chamfer1` | One stepped half profile (steps + chamfers) → `Revolve1` |
+| Primitive stacking | Cylinder boss + cone boss + another cylinder boss for one shaft | One half profile → `Revolve1` |
+| Post-hoc in-profile cut | Cam extruded solid, then bore cut, then keyway cut | Bore + keyway as inner loop of `Sketch1` |
+| Chamfer feature on revolve edge | `Revolve1` → `Chamfer1` on the shaft ends | Chamfer lines in `Sketch1` |
+| Sketchless primary geometry | Temp bodies, `Combine`, `Move/Copy Body`, imported geometry, surface knit | Visible profile sketch under every feature |
+| Under-defined sketch | Blue sketch, no Smart Dimensions, `Fix` relations | Relations + Smart Dimensions until black |
+| Mega-sketch | Front silhouette, top slots and side lugs all in one sketch | One sketch per profile plane and direction |
+
+**Flexibility:** deviate only for a clearly better tree (readability, standard `Hole Wizard` holes, an explicit `Sİ 5` reproduction request) and state the reason in plan item 9.
+
+---
+
+## 5. Sketch Quality Standards
+
+- **Origin and planes:**
+  - Anchor `Sketch1` to the Origin.
+  - Revolve axes run through the Origin on `Front`.
+  - Symmetric parts are centered on the symmetry plane.
+  - Use standard planes and planar faces first. Add reference planes only when needed (tangent keyway planes, offset or symmetry planes).
+- **Entities:**
+  - Use `Line`, `Centerline` (construction), `Circle`, `Centerpoint/Tangent/3-Point Arc`, `Corner/Center Rectangle`, `Straight Slot`, `Polygon`, `Sketch Fillet`, `Sketch Chamfer`, `Trim Entities`, `Mirror Entities`, `Offset Entities`.
+  - Use `Spline` only for genuinely freeform shapes.
+- **Relations:**
+  - `Horizontal` and `Vertical` (these protect straight walls).
+  - `Coincident`, `Collinear`, `Tangent`, `Concentric`, `Equal`, `Symmetric`, `Midpoint`, `Parallel`, `Perpendicular`.
+  - Never use `Fix` in place of dimensions.
+- **Smart Dimensions:** dimension like a drawing:
+  - Revolve profiles get diameters, not radii.
+  - Overall and step lengths, hole positions measured from datums, radii, angles.
+  - Fully defined (black) without over-defining.
+- **Symmetry inside the sketch first:**
+  - Use `Centerline` + `Mirror Entities` / `Symmetric`, `=` paired shapes, and `Mid Plane` extrusion.
+  - Use 3D `Mirror` only for complete feature groups that cannot be sketched symmetrically. Never mirror only a central feature.
+- **Vertical walls:** use `Vertical` relations and perpendicular extrusions. Add no unjustified slopes or bevels.
+
+---
+
+## 6. Mandatory 16-Item Plan & Sketch-Plan Table
+
+Complete all 16 items (`AGENTS.md` Section 4) before execution. Item 9 is a table like this:
+
+| Sketch | Plane / face | Profile content | Key dims & relations | Feature |
+|---|---|---|---|---|
+| `Sketch1` | `Front` | Half profile: Ø40×60, Ø30×40, groove 3×1, 2×45° chamfers both ends | Ø40, Ø30, 60, 40, 3, 1, 2×45°; axis `Collinear` to `Centerline` | `Revolve1` 360° |
+| `Sketch2` | `Plane1` (∥ `Top`, tangent to Ø30) | `Straight Slot` 8×25 | 8, 25, 5 from shoulder; `Horizontal` | `Cut-Extrude1` Blind 4 |
+
+Then perform the **profile-complete check**: no later cut or chamfer creates geometry that could have been drawn in an earlier profile, unless the deviation is justified.
+
+### Typical FeatureManager Order (default names)
+1. `Sketch1` → `Revolve1` or `Boss-Extrude1` (complete primary profile).
+2. `Plane1` (only if needed) → `Sketch2` → `Cut-Extrude1` / `Boss-Extrude2` (out-of-profile geometry).
+3. Further face sketches → features (paired cutouts, lugs, cross holes).
+4. `Mirror1` / `LPattern1` / `CirPattern1` (complete 3D groups only).
+5. `Fillet1` / `Chamfer1` (edges not part of any profile).
