@@ -1,13 +1,24 @@
 ' =============================================================================
-' SOLIDWORKS 2026 VBA MACRO TEMPLATE — HUMAN-LIKE PARAMETRIC MODELING
-' Base scaffold for Photo-to-CAD reconstruction. Replace the example modeling
-' block in BuildPartFeatures() with the target part's sketches & features.
+' SOLIDWORKS 2021+ VBA MACRO TEMPLATE - HUMAN-LIKE SKETCH-FIRST MODELING
+' Base scaffold for Photo-to-CAD reconstruction. Replace the example in
+' BuildPartFeatures() with the part's sketch plan: one complete, fully defined
+' profile sketch -> one feature; extra sketches only for out-of-profile geometry.
+'
+' Example below ("Karandas" reference pattern): Sketch1 on Front Plane =
+' centerline + closed half profile (cone tip + body) -> Revolve1 (360 deg).
+' Status of the example: Tested successfully as an equivalent C# COM port on
+' SOLIDWORKS 2027 (rev 35): Sketch1 fully defined, Revolve1 without errors,
+' 1 solid body, 90 x 8 x 8 mm, volume 4188.79 mm^3 = analytic value. The VBA
+' module itself was not executed - check the Debug output when you run it.
 ' =============================================================================
 Option Explicit
 
 Private Const PI As Double = 3.14159265358979
 Private Const TASK_NAME As String = "Part_01"
 Private Const VERSION_TAG As String = "v001"
+' Absolute path of the workspace root that contains "outputs". Leave empty to
+' use the folder of this macro file.
+Private Const WORKSPACE_ROOT As String = ""
 
 Sub main()
     Dim swApp As SldWorks.SldWorks
@@ -17,6 +28,7 @@ Sub main()
     Dim swSketchMgr As SldWorks.SketchManager
     Dim prevInputDimVal As Boolean
     Dim toggledPref As Boolean
+    Dim rootDir As String
     Dim outDir As String
     Dim sldprtPath As String
     Dim stepPath As String
@@ -28,6 +40,20 @@ Sub main()
     Set swApp = Application.SldWorks
     If swApp Is Nothing Then
         Err.Raise vbObjectError + 1001, "main", "Unable to access SOLIDWORKS Application."
+    End If
+    Debug.Print "SOLIDWORKS " & SwYear(swApp) & " (revision " & swApp.RevisionNumber() & ")"
+
+    ' Resolve and protect the versioned output paths before modeling
+    errStep = "Prepare Versioned Output Folder"
+    rootDir = WORKSPACE_ROOT
+    If Len(rootDir) = 0 Then rootDir = swApp.GetCurrentMacroPathFolder()
+    If Right$(rootDir, 1) = "\" Then rootDir = Left$(rootDir, Len(rootDir) - 1)
+    outDir = rootDir & "\outputs\" & TASK_NAME & "\" & VERSION_TAG
+    sldprtPath = outDir & "\" & TASK_NAME & "_" & VERSION_TAG & ".SLDPRT"
+    stepPath = outDir & "\" & TASK_NAME & "_" & VERSION_TAG & ".STEP"
+    If FileExistsSafe(sldprtPath) Or FileExistsSafe(stepPath) Then
+        Err.Raise vbObjectError + 1005, "main", _
+            "Version " & VERSION_TAG & " already exists. Increase VERSION_TAG - completed versions are never overwritten."
     End If
 
     ' Suppress interactive dimension input popup during API Smart Dimensioning
@@ -45,13 +71,13 @@ Sub main()
     Set swFeatMgr = swModel.FeatureManager
     Set swSketchMgr = swModel.SketchManager
 
-    ' Ensure MMGS display units (API calls always use meters/radians)
+    ' MMGS display units (API values are always meters/radians)
     swModel.SetUserPreferenceIntegerValue swUserPreferenceIntegerValue_e.swUnitSystem, swUnitSystem_e.swUnitSystem_MMGS
 
-    errStep = "Build Parametric Sketches and Features"
+    errStep = "Build Sketch-First Profiles and Features"
     BuildPartFeatures swModel, swFeatMgr, swSketchMgr, errStep
 
-    ' Apply instructor-matching steel tone & Shaded With Edges (Tier 3 visual default)
+    ' Instructor-matching steel tone & Shaded With Edges (Tier 3 visual default)
     ApplyDefaultAppearance swApp, swModel, swPart
 
     errStep = "Rebuild Model"
@@ -59,23 +85,21 @@ Sub main()
         Err.Raise vbObjectError + 1003, "main", "ForceRebuild3 reported rebuild failure."
     End If
 
-    errStep = "Verify Geometry"
+    errStep = "Verify Geometry and Feature Tree"
     VerifyPartGeometry swModel, swPart
 
     swModel.ShowNamedView2 "*Isometric", 7
     swModel.ViewZoomtofit2
 
-    errStep = "Prepare Versioned Output Folder"
-    outDir = CurDir$() & "\outputs\" & TASK_NAME & "\" & VERSION_TAG
-    EnsureFolderChain CurDir$() & "\outputs", TASK_NAME, VERSION_TAG
-    sldprtPath = outDir & "\" & TASK_NAME & "_" & VERSION_TAG & ".SLDPRT"
-    stepPath = outDir & "\" & TASK_NAME & "_" & VERSION_TAG & ".STEP"
+    errStep = "Create Output Folder"
+    EnsureFolderChain rootDir & "\outputs", TASK_NAME, VERSION_TAG
 
     errStep = "Save Native SLDPRT"
     SavePartSafe swModel, sldprtPath
 
     errStep = "Export Neutral STEP"
     SavePartSafe swModel, stepPath
+    Debug.Print "Saved: " & sldprtPath & " | " & stepPath
 
 Cleanup:
     If Not swApp Is Nothing And toggledPref Then
@@ -90,7 +114,14 @@ ErrHandler:
 End Sub
 
 ' -----------------------------------------------------------------------------
-' Replace this routine with the target part's complete sketch & feature steps.
+' Replace this routine with the part's sketch plan (AGENTS.md item 9).
+' Example: pencil - body D8 x 80 mm with a 10 mm conical tip.
+'   Sketch1 (Front Plane, axis = world X through the Origin):
+'     A(0,0) tip on axis -> B(10,4) -> C(90,4) -> D(90,0) -> back to A
+'     Centerline A-D = revolve axis
+'     Relations: A on Origin, BC Horizontal, CD Vertical, DA Collinear to axis
+'     Dimensions: D8 (diameter across the axis), body 80, tip 10
+'   Revolve1: 360 deg around the centerline
 ' -----------------------------------------------------------------------------
 Private Sub BuildPartFeatures( _
     ByVal swModel As SldWorks.ModelDoc2, _
@@ -100,36 +131,94 @@ Private Sub BuildPartFeatures( _
 
     Dim swExt As SldWorks.ModelDocExtension
     Dim swFeat As SldWorks.Feature
-    Dim ok As Boolean
+    Dim segAB As SldWorks.SketchSegment
+    Dim segBC As SldWorks.SketchSegment
+    Dim segCD As SldWorks.SketchSegment
+    Dim segDA As SldWorks.SketchSegment
+    Dim segAxis As SldWorks.SketchSegment
+    Dim lnAB As SldWorks.SketchLine
+    Dim dispDim As SldWorks.DisplayDimension
+    Dim lDimErr As Long
 
     Set swExt = swModel.Extension
 
-    ' --- EXAMPLE STEP 1: Base Sketch on Front Plane (sketch XY = world XY) ---
-    errStep = "Select Front Plane for Base Sketch"
+    ' --- Sketch1: complete half profile on Front Plane -------------------------
+    errStep = "Sketch1 - select Front Plane"
     swModel.ClearSelection2 True
-    ok = swExt.SelectByID2("Front Plane", "PLANE", 0, 0, 0, False, 0, Nothing, 0)
-    If Not ok Then Err.Raise vbObjectError + 2001, "BuildPartFeatures", "Could not select Front Plane."
-
-    swSketchMgr.InsertSketch True
-    swSketchMgr.CreateCenterRectangle 0, 0, 0, MM(50), MM(30), 0
-
-    ' Apply Smart Dimensions (width = 100 mm, height = 60 mm)
-    ' Note: SelectByID2 takes 3D world coordinates (Front Plane: sketch XY = world XY)
-    AddSmartDim swModel, swExt, 0, MM(30), 0, "SKETCHSEGMENT", 0, MM(45), 0, MM(100)
-    AddSmartDim swModel, swExt, MM(50), 0, 0, "SKETCHSEGMENT", MM(65), 0, 0, MM(60)
-
+    If Not GetStandardPlane(swModel, 1).Select2(False, 0) Then
+        Err.Raise vbObjectError + 2001, "BuildPartFeatures", "Could not select Front Plane."
+    End If
     swSketchMgr.InsertSketch True
 
-    errStep = "Create Base Extrusion"
-    Set swFeat = swFeatMgr.FeatureExtrusion3( _
-        True, False, False, _
+    errStep = "Sketch1 - draw half profile and axis"
+    Set segAB = swSketchMgr.CreateLine(0#, 0#, 0#, MM(10), MM(4), 0#)       ' cone tip
+    Set segBC = swSketchMgr.CreateLine(MM(10), MM(4), 0#, MM(90), MM(4), 0#) ' body
+    Set segCD = swSketchMgr.CreateLine(MM(90), MM(4), 0#, MM(90), 0#, 0#)   ' end face
+    Set segDA = swSketchMgr.CreateLine(MM(90), 0#, 0#, 0#, 0#, 0#)          ' closes on axis
+    Set segAxis = swSketchMgr.CreateCenterLine(0#, 0#, 0#, MM(90), 0#, 0#)  ' revolve axis
+    If segAB Is Nothing Or segBC Is Nothing Or segCD Is Nothing Or segDA Is Nothing Or segAxis Is Nothing Then
+        Err.Raise vbObjectError + 2002, "BuildPartFeatures", "Sketch1 entity creation failed."
+    End If
+    Set lnAB = segAB
+
+    errStep = "Sketch1 - relations"
+    swModel.ClearSelection2 True
+    lnAB.GetStartPoint2().Select4 False, Nothing
+    swExt.SelectByID2 "", "EXTSKETCHPOINT", 0#, 0#, 0#, True, 0, Nothing, 0
+    swModel.SketchAddConstraints "sgCOINCIDENT"
+    AddRelation swModel, "sgHORIZONTAL2D", segBC
+    AddRelation swModel, "sgVERTICAL2D", segCD
+    AddRelation swModel, "sgCOLINEAR", segDA, segAxis
+
+    errStep = "Sketch1 - Smart Dimensions"
+    ' Body length 80 mm
+    swModel.ClearSelection2 True
+    segBC.Select4 False, Nothing
+    ApplyDimValue swModel.AddDimension2(MM(50), MM(12), 0#), MM(80), "body length"
+
+    ' Diameter 8 mm (D8): axis centerline + profile line -> diametric (doubled) dimension.
+    ' Tested on SOLIDWORKS 2027: AddSpecificDimension(swDiametricLinearDimension) gives a true
+    ' diameter (D) dimension; AddDimension2 / AddSymmetricDimension give a radius instead.
+    swModel.ClearSelection2 True
+    segAxis.Select4 False, Nothing
+    segBC.Select4 True, Nothing
+    Set dispDim = swModel.Extension.AddSpecificDimension(MM(50), MM(-10), 0#, swDimensionType_e.swDiametricLinearDimension, lDimErr)
+    If Not dispDim Is Nothing Then
+        ApplyDimValue dispDim, MM(8), "diameter (D8)"
+    Else
+        Debug.Print "Note: diametric dimension failed (err " & lDimErr & "); falling back to R4 (= D8)."
+        swModel.ClearSelection2 True
+        segAxis.Select4 False, Nothing
+        segBC.Select4 True, Nothing
+        Set dispDim = swModel.AddDimension2(MM(50), MM(-10), 0#)
+        If dispDim Is Nothing Then Err.Raise vbObjectError + 2003, "BuildPartFeatures", "Diameter dimension failed."
+        ApplyDimValue dispDim, MM(4), "radius"
+    End If
+
+    ' Tip length 10 mm: horizontal distance between A and B
+    swModel.ClearSelection2 True
+    lnAB.GetStartPoint2().Select4 False, Nothing
+    lnAB.GetEndPoint2().Select4 True, Nothing
+    ApplyDimValue swModel.AddHorizontalDimension2(MM(5), MM(-6), 0#), MM(10), "tip length"
+
+    ReportSketchStatus swSketchMgr, "Sketch1"
+    swSketchMgr.InsertSketch True
+
+    ' --- Revolve1 ---------------------------------------------------------------
+    errStep = "Revolve1"
+    swModel.ClearSelection2 True
+    swModel.FeatureByPositionReverse(0).Select2 False, 0
+    Set swFeat = swFeatMgr.FeatureRevolve2( _
+        True, True, False, False, False, False, _
         swEndConditions_e.swEndCondBlind, swEndConditions_e.swEndCondBlind, _
-        MM(15), 0#, _
-        False, False, False, False, 0#, 0#, _
-        False, False, False, False, _
-        True, True, True, _
-        swStartConditions_e.swStartSketchPlane, 0#, False)
-    If swFeat Is Nothing Then Err.Raise vbObjectError + 2002, "BuildPartFeatures", "Boss-Extrude1 failed."
+        2# * PI, 0#, _
+        False, False, 0#, 0#, _
+        0, 0#, 0#, _
+        True, True, True)
+    If swFeat Is Nothing Then Err.Raise vbObjectError + 2004, "BuildPartFeatures", "Revolve1 failed."
+
+    ' --- Out-of-profile geometry (keyways, cross holes, lugs) goes here as -----
+    ' --- Plane/face -> SketchN -> Cut-Extrude/Boss-Extrude, never as carving. --
 End Sub
 
 ' -----------------------------------------------------------------------------
@@ -144,6 +233,75 @@ Private Function DegToRad(ByVal degrees As Double) As Double
 End Function
 
 ' -----------------------------------------------------------------------------
+' Helper: SOLIDWORKS year from revision (29 = 2021 ... 35 = 2027; year = major + 1992)
+' -----------------------------------------------------------------------------
+Private Function SwYear(ByVal swApp As SldWorks.SldWorks) As Long
+    SwYear = CLng(Val(Split(swApp.RevisionNumber(), ".")(0))) + 1992
+End Function
+
+' -----------------------------------------------------------------------------
+' Helper: Standard plane by order, independent of UI language
+' (1 = Front, 2 = Top, 3 = Right)
+' -----------------------------------------------------------------------------
+Private Function GetStandardPlane(ByVal swModel As SldWorks.ModelDoc2, ByVal index As Long) As SldWorks.Feature
+    Dim f As SldWorks.Feature
+    Dim n As Long
+    Set f = swModel.FirstFeature()
+    Do While Not f Is Nothing
+        If f.GetTypeName2() = "RefPlane" Then
+            n = n + 1
+            If n = index Then
+                Set GetStandardPlane = f
+                Exit Function
+            End If
+        End If
+        Set f = f.GetNextFeature()
+    Loop
+    Err.Raise vbObjectError + 2101, "GetStandardPlane", "Standard plane " & index & " not found."
+End Function
+
+' -----------------------------------------------------------------------------
+' Helper: Apply a sketch relation to one or two sketch segments
+' -----------------------------------------------------------------------------
+Private Sub AddRelation(ByVal swModel As SldWorks.ModelDoc2, ByVal relation As String, _
+                        ByVal seg1 As SldWorks.SketchSegment, Optional ByVal seg2 As SldWorks.SketchSegment = Nothing)
+    swModel.ClearSelection2 True
+    seg1.Select4 False, Nothing
+    If Not seg2 Is Nothing Then seg2.Select4 True, Nothing
+    swModel.SketchAddConstraints relation
+    swModel.ClearSelection2 True
+End Sub
+
+' -----------------------------------------------------------------------------
+' Helper: Set a Smart Dimension value (meters) with status check
+' -----------------------------------------------------------------------------
+Private Sub ApplyDimValue(ByVal dispDim As SldWorks.DisplayDimension, ByVal targetMeters As Double, ByVal label As String)
+    Dim swDim As SldWorks.Dimension
+    Dim setStatus As Long
+    If dispDim Is Nothing Then
+        Err.Raise vbObjectError + 3002, "ApplyDimValue", "Dimension '" & label & "' was not created."
+    End If
+    Set swDim = dispDim.GetDimension2(0)
+    setStatus = swDim.SetSystemValue3(targetMeters, swSetValueInConfiguration_e.swSetValue_InThisConfiguration, Empty)
+    If setStatus <> swSetValueReturnStatus_e.swSetValue_Successful Then
+        Err.Raise vbObjectError + 3004, "ApplyDimValue", "SetSystemValue3 failed for '" & label & "' (status " & setStatus & ")."
+    End If
+End Sub
+
+' -----------------------------------------------------------------------------
+' Helper: Report whether the active sketch is fully defined (black)
+' -----------------------------------------------------------------------------
+Private Sub ReportSketchStatus(ByVal swSketchMgr As SldWorks.SketchManager, ByVal sketchLabel As String)
+    Dim st As Long
+    st = swSketchMgr.ActiveSketch.GetConstrainedStatus()
+    If st = swConstrainedStatus_e.swFullyConstrained Then
+        Debug.Print sketchLabel & ": fully defined"
+    Else
+        Debug.Print sketchLabel & ": NOT fully defined (status " & st & ") - add relations/dimensions"
+    End If
+End Sub
+
+' -----------------------------------------------------------------------------
 ' Helper: Check if a file path exists safely
 ' -----------------------------------------------------------------------------
 Private Function FileExistsSafe(ByVal filePath As String) As Boolean
@@ -156,7 +314,7 @@ Private Function FileExistsSafe(ByVal filePath As String) As Boolean
 End Function
 
 ' -----------------------------------------------------------------------------
-' Helper: Create Part safely via NewDocument (avoids obsolete NewPart)
+' Helper: Create Part via NewDocument with version-aware template resolution
 ' -----------------------------------------------------------------------------
 Private Function CreatePartDocSafe(ByVal swApp As SldWorks.SldWorks) As SldWorks.ModelDoc2
     Dim tmpl As String
@@ -167,6 +325,13 @@ Private Function CreatePartDocSafe(ByVal swApp As SldWorks.SldWorks) As SldWorks
 
     ' 1. Configured default Part template
     tmpl = swApp.GetUserPreferenceStringValue(swUserPreferenceStringValue_e.swDefaultTemplatePart)
+    If FileExistsSafe(tmpl) Then
+        Set CreatePartDocSafe = swApp.NewDocument(tmpl, 0, 0, 0)
+        Exit Function
+    End If
+
+    ' 1b. Template SOLIDWORKS itself resolves (works when the preference is empty)
+    tmpl = swApp.GetDocumentTemplate(swDocumentTypes_e.swDocPART, "", 0, 0#, 0#)
     If FileExistsSafe(tmpl) Then
         Set CreatePartDocSafe = swApp.NewDocument(tmpl, 0, 0, 0)
         Exit Function
@@ -183,16 +348,13 @@ Private Function CreatePartDocSafe(ByVal swApp As SldWorks.SldWorks) As SldWorks
                 If FileExistsSafe(candidate & "Part.prtdot") Then
                     Set CreatePartDocSafe = swApp.NewDocument(candidate & "Part.prtdot", 0, 0, 0)
                     Exit Function
-                ElseIf FileExistsSafe(candidate & "part.prtdot") Then
-                    Set CreatePartDocSafe = swApp.NewDocument(candidate & "part.prtdot", 0, 0, 0)
-                    Exit Function
                 End If
             End If
         Next i
     End If
 
-    ' 3. Standard SOLIDWORKS 2026 ProgramData & Tutorial template fallbacks
-    candidate = Environ$("ALLUSERSPROFILE") & "\SOLIDWORKS\SOLIDWORKS 2026\templates\Part.prtdot"
+    ' 3. Year-specific ProgramData template, then the Tutorial template
+    candidate = Environ$("ALLUSERSPROFILE") & "\SOLIDWORKS\SOLIDWORKS " & SwYear(swApp) & "\templates\Part.prtdot"
     If FileExistsSafe(candidate) Then
         Set CreatePartDocSafe = swApp.NewDocument(candidate, 0, 0, 0)
         Exit Function
@@ -209,45 +371,7 @@ Private Function CreatePartDocSafe(ByVal swApp As SldWorks.SldWorks) As SldWorks
 End Function
 
 ' -----------------------------------------------------------------------------
-' Helper: Select sketch entity by point and apply Smart Dimension value (meters)
-' -----------------------------------------------------------------------------
-Private Sub AddSmartDim( _
-    ByVal swModel As SldWorks.ModelDoc2, _
-    ByVal swExt As SldWorks.ModelDocExtension, _
-    ByVal selX As Double, ByVal selY As Double, ByVal selZ As Double, _
-    ByVal selType As String, _
-    ByVal txtX As Double, ByVal txtY As Double, ByVal txtZ As Double, _
-    ByVal targetMeters As Double)
-
-    Dim dispDim As SldWorks.DisplayDimension
-    Dim swDim As SldWorks.Dimension
-    Dim setStatus As Long
-
-    swModel.ClearSelection2 True
-    If Not swExt.SelectByID2("", selType, selX, selY, selZ, False, 0, Nothing, 0) Then
-        Err.Raise vbObjectError + 3001, "AddSmartDim", "Failed to select entity for dimensioning."
-    End If
-
-    Set dispDim = swModel.AddDimension2(txtX, txtY, txtZ)
-    If dispDim Is Nothing Then
-        Err.Raise vbObjectError + 3002, "AddSmartDim", "AddDimension2 returned Nothing."
-    End If
-
-    Set swDim = dispDim.GetDimension2(0)
-    If swDim Is Nothing Then
-        Err.Raise vbObjectError + 3003, "AddSmartDim", "GetDimension2 returned Nothing."
-    End If
-
-    setStatus = swDim.SetSystemValue3(targetMeters, swSetValueInConfiguration_e.swSetValue_InThisConfiguration, Empty)
-    If setStatus <> swSetValueReturnStatus_e.swSetValue_Successful Then
-        Err.Raise vbObjectError + 3004, "AddSmartDim", "SetSystemValue3 failed with status: " & setStatus
-    End If
-
-    swModel.ClearSelection2 True
-End Sub
-
-' -----------------------------------------------------------------------------
-' Helper: Verify solid bodies, bounding box, and volume via GetMassProperties2
+' Helper: Verify feature errors, tree, solid bodies, bounding box, and volume
 ' -----------------------------------------------------------------------------
 Private Sub VerifyPartGeometry(ByVal swModel As SldWorks.ModelDoc2, ByVal swPart As SldWorks.PartDoc)
     Dim vBodies As Variant
@@ -256,6 +380,20 @@ Private Sub VerifyPartGeometry(ByVal swModel As SldWorks.ModelDoc2, ByVal swPart
     Dim massStatus As Long
     Dim bodyCount As Long
     Dim dx As Double, dy As Double, dz As Double
+    Dim f As SldWorks.Feature
+    Dim isWarning As Boolean
+    Dim errCode As Long
+
+    ' Feature tree audit: every feature listed; any feature error stops the run
+    Set f = swModel.FirstFeature()
+    Do While Not f Is Nothing
+        errCode = f.GetErrorCode2(isWarning)
+        Debug.Print "Tree: " & f.Name & " [" & f.GetTypeName2() & "]"
+        If errCode <> 0 And Not isWarning Then
+            Err.Raise vbObjectError + 4002, "VerifyPartGeometry", "Feature '" & f.Name & "' has rebuild error " & errCode & "."
+        End If
+        Set f = f.GetNextFeature()
+    Loop
 
     vBodies = swPart.GetBodies2(swBodyType_e.swSolidBody, True)
     If IsEmpty(vBodies) Then

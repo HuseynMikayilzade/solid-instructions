@@ -13,7 +13,12 @@ Verify whenever live execution permits (explicitly mark anything not executed as
 - **Overall dimensions / bounding box:** Verify `L × W × H` (`GetPartBox`) matches the dimension map.
 - **Volume & mass:** Sanity-check `GetMassProperties2` / `CreateMassProperty2` (avoid obsolete `GetMassProperties`), and cross-check SOLIDWORKS `Volume` against analytical geometry calculation when dimensions are fully confirmed.
 - **Appearance & display (Tier 3):** Confirm `Shaded With Edges` (`swViewDisplayMode_ShadedWithEdges`) and `Plain Carbon Steel` (when no custom material is specified) so edges and faces match the instructor's visual contrast.
-- **Feature tree quality:** Balanced granularity (neither overly fragmented into micro-features nor crammed into one mega-sketch), solid-first native features (no surface-based main-body approximations or primitive stacking), and default SOLIDWORKS single-part naming (`Sketch1`, `Boss-Extrude1`, `Cut-Extrude1`, `Mirror1`, etc.).
+- **Sketch-First Tree Audit (mandatory):** List the FeatureManager tree (name, type, owning sketch) and check:
+  - Every `Revolve` / `Boss-Extrude` / `Cut-Extrude` owns its own visible sketch; no sketchless primary geometry (temporary bodies, `Combine`, `Move/Copy Body`, imported or surface geometry).
+  - Every sketch is fully defined (black) with Smart Dimensions and relations; no `Fix`.
+  - **Profile-complete check:** no `Cut-Extrude` or `Chamfer` re-creates geometry that lies in an earlier profile and direction (steps/shoulders/cones/grooves/chamfers of a revolve profile; bores/keyway notches/windows parallel to an extrude). Bodies of revolution start with `Sketch1` → `Revolve1`, not a circle extrude + `Flip side to cut` carving.
+  - Feature count matches the sketch plan (item 9); any deviation is justified in the plan.
+  - Default single-part names (`Sketch1`, `Revolve1`, `Boss-Extrude1`, `Cut-Extrude1`, `Plane1`, `Mirror1`); no mega-sketch mixing unrelated directions; no excessive micro-fragmentation.
 - **Complete Physical Symmetry Check:**
   - **The presence of a `Mirror` feature in the FeatureManager tree is NOT proof of correct symmetry.**
   - Inspect `Mirror` seed features and symmetry plane, then **physically compare both sides of the resulting 3D solid**: matching left/right buttresses, sloped supports, raised sections, vertical columns, base extensions, bevels, thicknesses, positions, and openings/cuts, plus symmetric `CoM` alignment and symmetric bounding box bounds relative to the symmetry plane (while confirming genuinely asymmetric features were excluded).
@@ -44,7 +49,9 @@ Report **`COMPLETED`** ONLY when all four conditions are verified:
 1. `outputs/Part_XX/vNNN/Part_XX_vNNN.SLDPRT` exists and saved cleanly.
 2. `outputs/Part_XX/vNNN/Part_XX_vNNN.STEP` exists and STEP export succeeded.
 3. Both files match the sequential version folder `vNNN` (without overwriting prior versions).
-4. Saved model rebuilt (`ForceRebuild3`) with zero errors.
+4. Saved model rebuilt (`ForceRebuild3`) with zero errors (also check each feature's `GetErrorCode2`).
+
+A model that passes the gate but fails the **Sketch-First Tree Audit** must be reported with the audit failure and rebuilt as a new version, not silently accepted.
 
 If STEP export fails (even when `.SLDPRT` saved), report **`PARTIAL`** or **`FAILED`**, never `COMPLETED`.
 
@@ -53,18 +60,19 @@ If STEP export fails (even when `.SLDPRT` saved), report **`PARTIAL`** or **`FAI
 ## 4. Error Recovery Protocol
 
 ### A. Desktop / Live COM Operation Failures & Hang Watchdog
-1. **Automatic Watchdog Check (No Passive Waiting):** When a live SOLIDWORKS COM task runs in the background, use a `schedule` check (`TimerCondition` matching the task) so you wake up automatically if it has not finished—never leave the user having to ask why a process is stuck.
+1. **Automatic Watchdog Check (No Passive Waiting):** When a live SOLIDWORKS COM task runs in the background, arm the platform's automatic wake-up (Claude Code: `run_in_background` + `Monitor`/`ScheduleWakeup`; Antigravity: `schedule` with a `TimerCondition` matching the task) so you wake up automatically if it has not finished—never leave the user having to ask why a process is stuck.
 2. **Distinguish Active Complex Work vs. True Hang (Never Static-Kill):**
-   - Inspect the flushed task log (`read_file` / `manage_task status`) and `Get-Process` (`CPU`, `MainWindowTitle`) first.
+   - Inspect the flushed task log (read the log file / task status) and `Get-Process` (`CPU`, `MainWindowTitle`) first.
    - **If new milestone log lines or active CPU/output progress are occurring:** The build is legitimately working on complex geometry—do **not** kill it; re-arm the `schedule` check and let it complete.
-   - **If the process is truly stalled** (empty/unchanged log across check intervals, `0` CPU hang, or a blocking modal dialog title): cancel the hung task (`manage_task kill`), terminate the hung builder `.exe` and only the `SLDWORKS.exe` PID spawned by that failed run (preserving any pre-existing user `SLDWORKS` windows), diagnose the exact stalled milestone from the flushed log, fix the script, and retry.
+   - **If the process is truly stalled** (empty/unchanged log across check intervals, `0` CPU hang, or a blocking modal dialog title): cancel the hung task, terminate the hung builder `.exe` and only the `SLDWORKS.exe` PID spawned by that failed run (preserving any pre-existing user `SLDWORKS` windows), diagnose the exact stalled milestone from the flushed log, fix the script, and retry.
 3. **Identify root cause:** Inspect the active plane, sketch open/closed contour, self-intersections, selection marks, feature end condition, `Merge result` state, modal preference (`swInputDimValOnCreate`, `UserControl`), or zero-thickness error.
 4. **Fix the real CAD cause:**
    - Zero-thickness geometry → adjust coincident boundary or slight overlap/offset, or reorder feature.
    - Fillet failed → check radius < adjacent edge/wall limit, split fillet into separate features, or apply before/after conflicting cut.
    - Sketch failed to extrude/revolve → verify closed loop, remove duplicate overlapping segments, ensure revolve profile does not cross the centerline.
    - Mirror omitted side-assembly features → edit `Mirror` feature seed list to include the complete symmetric feature group.
-5. **Retry** the clean feature workflow. Never revert to stacking primitives or surface patches to work around a sketch/feature bug; if repeated COM recovery fails due to environment/modal blocks, fall back cleanly to Priority 2 (complete VBA macro).
+   - Tree audit failed (carving, primitive stacking, in-profile cuts/chamfers) → redraw the figure's complete profile in one sketch and replace the carving features with one `Revolve` / `Boss-Extrude`.
+5. **Retry** the clean sketch-first workflow. Never revert to stacking primitives, stock carving, or surface patches to work around a sketch/feature bug; if repeated COM recovery fails due to environment/modal blocks, fall back cleanly to Priority 2 (complete VBA macro).
 
 ### B. VBA Macro Failures
 1. **Diagnose exact failing line/step:** Check `SelectByID2` entity name/coordinates (e.g., `"Front Plane"` vs localized plane names or coordinates off-entity), sketch state (`InsertSketch`), parameter count/types, SI unit scaling (meters vs mm), or missing template.

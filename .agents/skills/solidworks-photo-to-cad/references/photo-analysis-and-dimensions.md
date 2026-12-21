@@ -22,6 +22,13 @@ Identify and catalog:
 - **Edge & thread details:** Cosmetic threads (`Cosmetic Thread` per `Sİ 4`), fillets, chamfers, bevels.
 - **Likely manufacturing logic (only where supported by the drawing):** Turned + milled flats/keyways (`Sİ 4, 5`), prismatic milled/cut pockets (`Sİ 2, 3`), flat cut plate (`Sİ 1`), cast/machined bracket.
 
+### Figure Decomposition & Characteristic Profiles (feeds the sketch plan)
+Before planning features, split the part into figures and, for each one, name the view in which its complete shape is visible (its **characteristic profile**):
+- **Bodies of revolution** (coaxial diameters, shoulders, grooves, cones, chamfers): the longitudinal section through the axis → one half-profile sketch + `Revolve`.
+- **Flat / prismatic figures** (cams, plates, brackets, stepped blocks): the view showing the true contour, together with every hole, bore, keyway notch, or window that runs through in the same direction → one sketch with inner loops + `Extrude`.
+- **Out-of-profile figures** (keyways on a cylinder, cross holes, side lugs, flats, pockets seen in another view): their own face/plane sketch.
+Record which source view gives each profile's dimensions. Details and patterns: `./sketch-and-feature-standards.md`.
+
 ### Perspective & Optical Correction
 Never trace a perspective photograph as if it were an orthographic drawing:
 - **Perspective convergence:** Parallel edges appear to converge toward vanishing points; infer true parallel/perpendicular faces unless the drawing proves a real taper.

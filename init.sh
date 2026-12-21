@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # Initializes a SOLIDWORKS Human-Like CAD workspace on macOS or Linux.
-# Note: SOLIDWORKS 2026 Desktop/COM is Windows-only, so macOS/Linux operates in
+# Note: SOLIDWORKS (2021+) Desktop/COM is Windows-only, so macOS/Linux operates in
 # Priority 2 (standalone VBA .bas macro generation) or Priority 3 (manual guide)
 # unless run inside a Windows VM.
 
@@ -103,6 +103,10 @@ if [[ -n "$TARGET_WORKSPACE" ]]; then
     if [[ -f "$SCRIPT_DIR/sources/CAD-CAE-CAM-Serbest-Ish-2026.docx" ]]; then
       cp "$SCRIPT_DIR/sources/CAD-CAE-CAM-Serbest-Ish-2026.docx" "$TARGET_WORKSPACE/sources/"
     fi
+    if [[ -d "$SCRIPT_DIR/sources/reference-models" ]]; then
+      mkdir -p "$TARGET_WORKSPACE/sources/reference-models"
+      cp -R "$SCRIPT_DIR/sources/reference-models/"* "$TARGET_WORKSPACE/sources/reference-models/"
+    fi
   fi
   copy_safe "$SCRIPT_DIR/.agents/skills/$SKILL_NAME/SKILL.md" "$TARGET_WORKSPACE/.agents/skills/$SKILL_NAME/SKILL.md" 1
   copy_refs "$TARGET_WORKSPACE/.agents/skills/$SKILL_NAME/references"
@@ -159,6 +163,6 @@ else
   echo "  [DOC]  Instructor Guide (.docx)    : Optional (not in sources/)"
 fi
 echo ""
-echo "Active Execution Mode : Priority 2 (Standalone SOLIDWORKS 2026 VBA .bas Macro + Manual Guide)"
+echo "Active Execution Mode : Priority 2 (Standalone SOLIDWORKS 2021+ VBA .bas Macro + Manual Guide)"
 echo "Guidelines Loaded From: $CHECK_ROOT/AGENTS.md"
 echo "Init complete."

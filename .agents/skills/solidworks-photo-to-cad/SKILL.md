@@ -1,34 +1,35 @@
 ---
 name: solidworks-photo-to-cad
 description: >-
-  Reconstructs mechanical parts from user-provided photographs or multi-view images into parametric, human-like SOLIDWORKS 2026 3D models. Use when the user uploads part photos, asks to reverse-engineer or model a physical object in SOLIDWORKS, or needs a SOLIDWORKS VBA macro or manual modeling workflow from reference images.
+  Reconstructs mechanical parts from photographs, drawings, or multi-view images into parametric, human-like SOLIDWORKS 2021+ models using sketch-first profile modeling (complete fully defined profile sketch → Revolve/Extrude). Use when the user uploads part photos or drawings, asks to reverse-engineer or model a part in SOLIDWORKS, or needs a SOLIDWORKS VBA macro or manual modeling workflow.
 ---
 
 # SOLIDWORKS Photo-to-CAD Workflow
 
-Turn one or more part photographs or drawings into an editable, parametric, visually accurate SOLIDWORKS 2026 solid model (`Part_XX_vNNN.SLDPRT` + `Part_XX_vNNN.STEP`) following the methodology hierarchy and rules in `AGENTS.md`.
+Turn part photographs or drawings into an editable, parametric SOLIDWORKS 2021+ solid model (`Part_XX_vNNN.SLDPRT` + `Part_XX_vNNN.STEP`) built the way a human engineer does: **decompose into figures → draw each figure's complete, fully defined profile sketch → one feature per profile → extra sketches only for out-of-profile geometry.** Follow `AGENTS.md`; the style authority is `sources/reference-models/` (`Karandas`, `Val`, `Part1`, `Yumruq`).
 
 ## Step-by-Step Execution
 
-1. **Analyze Views, Verticality & Multi-Level Symmetry (`./references/photo-analysis-and-dimensions.md`)**
-   - Prioritize explicit dimension annotations and orthographic views over isometric/perspective estimation; never silently alter source geometry.
-   - Protect straight vertical columns, walls, and raised supports from perspective-induced inward slopes or unjustified bevels/cuts.
-   - Run the **multi-level symmetry analysis** from `AGENTS.md` Section 3: list the central geometry, complete left/right structural groups (buttresses, sloped supports, raised sections, columns, extensions, bevels, associated profiles/cuts), and genuinely asymmetric exclusions, classifying symmetry as `CONFIRMED`, `INFERRED`, or `UNCERTAIN`.
+1. **Analyze Views, Figures, Symmetry & Dimensions (`./references/photo-analysis-and-dimensions.md`)**
+   - Prioritize explicit dimensions and orthographic views over perspective estimation; never silently alter source geometry.
+   - Decompose the part into figures and name each figure's **characteristic profile** (revolve half-section, extrude contour with inner loops, or out-of-profile face sketch).
+   - Run the multi-level symmetry analysis and protect straight vertical walls.
    - Build a classified dimension map (`CONFIRMED`, `CALCULATED`, `ESTIMATED`, `ASSUMED`, `UNKNOWN`).
 
-2. **Complete Mandatory 16-Item Pre-Modeling Plan (`./references/sketch-and-feature-standards.md`)**
-   - Follow the 3-tier hierarchy in `AGENTS.md` Section 1 (`DOCUMENTED` instructor workflow → `OBSERVED PATTERN` → `NOT SPECIFIED` supplemental SOLIDWORKS practices).
-   - Formulate all 16 planning items from `AGENTS.md` Section 4 before creating any geometry or VBA code, explaining major solid shapes, why each is separate or combined, cutting strategy, and mirror/pattern choices.
-   - Balance feature granularity: avoid both **excessive fragmentation** and **one giant mega-sketch**; prefer substantial solid sections refined by cuts, keep `Merge result` enabled for single bodies, keep default SOLIDWORKS names (`Sketch1`, `Boss-Extrude1`, `Cut-Extrude1`, `Mirror1`), and never use surface patches or primitive stacking.
+2. **Complete the 16-Item Plan with the Sketch-Plan Table (`./references/sketch-and-feature-standards.md`)**
+   - Item 9 lists every sketch: plane/face, profile content, key Smart Dimensions & relations, consuming feature.
+   - Profile-complete check: steps, grooves, chamfers, cones (revolve) and through-holes, bores, keyway notches (extrude) are in the profile sketch—not added later as cuts/chamfers.
+   - Forbidden by default: stock + carving (`Flip side to cut` steps), primitive stacking, sketchless geometry, under-defined sketches, mega-sketches. Deviate only with a stated reason.
 
-3. **Execute by Strict Priority**
-   - **Priority 1 — Direct SOLIDWORKS Desktop / Live COM (`./references/desktop-workflow.md`):** Use when desktop GUI or live SOLIDWORKS COM (`SldWorks.Application` + C# `csc.exe` / Interop DLLs) is available. Apply `Plain Carbon Steel` + `Shaded With Edges` (Tier 3) when no custom appearance is specified.
-   - **Priority 2 — Complete VBA Macro Fallback (`./references/vba-api-fallback.md`, `./references/vba-template.bas`):** Output a complete, standalone `Option Explicit` SOLIDWORKS 2026 VBA module with SI meters/radians, sketch relations, `AddDimension2`, error handling, rebuild, and dual `.SLDPRT` + `.STEP` export.
-   - **Priority 3 — Quick Manual Modeling Guide:** Shortest step-by-step SOLIDWORKS procedure if automation cannot reliably construct the part.
+3. **Execute by Priority**
+   - **Priority 1 — SOLIDWORKS Desktop / Live COM (`./references/desktop-workflow.md`):** when desktop GUI or live COM (`SldWorks.Application` + C# `csc.exe` / Interop DLLs) is available. Detect the version (`RevisionNumber`), build sketches with `SketchManager` so they appear in the tree, apply `Plain Carbon Steel` + `Shaded With Edges` when no material is specified.
+   - **Priority 2 — Complete VBA Macro (`./references/vba-api-fallback.md`, `./references/vba-template.bas`):** complete, version-aware `Option Explicit` module reproducing the sketch plan one-to-one, with relations, Smart Dimensions, error handling, rebuild, `.SLDPRT` + `.STEP` export.
+   - **Priority 3 — Manual Guide:** shortest sketch-first SOLIDWORKS steps (draw profile → relations/dimensions until black → feature).
 
 4. **Verify & Recover (`./references/verification-and-recovery.md`)**
-   - Verify `ForceRebuild3`, solid body count, bounding box, mass/volume, **physical left/right structural symmetry** (presence of a `Mirror` feature alone is not proof), **straight vertical column/wall geometry**, and multi-view visual alignment.
-   - Diagnose and fix root-cause sketch/feature failures without falling back to primitive stacking or surface mimicry.
+   - Rebuild with zero feature errors, body count, bounding box, mass/volume, physical symmetry (a `Mirror` feature is not proof), vertical walls, multi-view alignment.
+   - **Sketch-first tree audit:** every feature owns a fully defined sketch; no carving or in-profile cuts/chamfers; tree matches the sketch plan.
+   - Fix root causes in sketches/features; never fall back to carving, primitive stacking, or surfaces.
 
-5. **Save Versioned Outputs & Deliver Concise Report**
-   - Inspect existing `outputs/Part_XX/` versions without overwriting prior work, save `Part_XX_vNNN.SLDPRT` and `Part_XX_vNNN.STEP` into `outputs/Part_XX/vNNN/`, update lightweight `outputs/Part_XX/README.md`, and report strictly per `AGENTS.md` Sections 6–7.
+5. **Save Versioned Outputs & Report**
+   - Never overwrite or delete earlier versions; save `Part_XX_vNNN.SLDPRT` + `.STEP` in `outputs/Part_XX/vNNN/`, update `outputs/Part_XX/README.md`, state the SOLIDWORKS version used (files saved in a newer release do not open in an older one), and report per `AGENTS.md` Sections 6–7.
